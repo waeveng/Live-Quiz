@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Quiz — Host</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100vh; display: flex; flex-direction: column; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 20px; background: rgba(0,0,0,.3); }
+  .topbar .title { font-weight: 800; font-size: 18px; margin-right: auto; }
+  .tab { background: transparent; color: var(--muted); font-weight: 700; padding: 8px 14px; border-radius: 8px; }
+  .tab.on { background: rgba(255,255,255,.15); color: #fff; }
+  .view { flex: 1; display: flex; flex-direction: column; }
+
+  /* Login */
+  #login form { width: min(360px, 92vw); display: flex; flex-direction: column; gap: 12px; }
+  #login input { padding: 12px; border: 2px solid #ccc; border-radius: 8px; font-size: 18px; }
+
+  /* Lobby */
+  #lobby { display: grid; grid-template-columns: minmax(280px, 34vw) 1fr; gap: 32px; padding: 32px; }
+  .joinbox { background: #fff; color: var(--card-ink); border-radius: 16px; padding: 22px; text-align: center; align-self: start; }
+  .joinbox img { width: 100%; max-width: 420px; image-rendering: pixelated; }
+  .joinbox .url { font-size: clamp(16px, 1.8vw, 26px); font-weight: 800; word-break: break-all; margin-top: 8px; }
+  .joinbox .lead { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
+  .lobbyhead { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+  .count { font-size: 44px; font-weight: 900; }
+  .names { display: flex; flex-wrap: wrap; gap: 8px; align-content: flex-start; max-height: 62vh; overflow: auto; }
+  .names span { background: rgba(255,255,255,.14); padding: 6px 12px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+  .names span:hover { background: var(--bad); text-decoration: line-through; }
+  .names span.off { opacity: .45; }
+
+  /* Question */
+  #qscreen { padding: 24px 32px; }
+  .qhead { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-weight: 700; font-size: 18px; }
+  .qtitle { background: #fff; color: var(--card-ink); text-align: center; font-size: clamp(24px, 3.4vw, 46px); font-weight: 800; padding: 22px; border-radius: 12px; margin: 14px 0; }
+  .qmid { flex: 1; display: grid; grid-template-columns: 140px 1fr 140px; align-items: center; gap: 20px; min-height: 180px; }
+  .timer { width: 120px; height: 120px; border-radius: 50%; background: #864cbf; display: grid; place-items: center; font-size: 48px; font-weight: 900; }
+  .tally { text-align: center; } .tally b { font-size: 48px; display: block; }
+  .qimg { max-height: 32vh; max-width: 100%; justify-self: center; border-radius: 8px; }
+  .bars { display: flex; gap: 18px; align-items: flex-end; justify-content: center; height: 30vh; }
+  .bars .bar { width: 90px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-weight: 800; font-size: 22px; }
+  .bars .bar i { display: block; width: 100%; border-radius: 6px 6px 0 0; min-height: 8px; transition: height .6s; }
+  .bars .bar.wrong { opacity: .35; }
+  .ans { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+  .ans div { color: #fff; font-size: clamp(18px, 2.2vw, 30px); font-weight: 800; padding: 22px 20px; border-radius: 8px; display: flex; align-items: center; gap: 14px; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+  .ans div .tick { margin-left: auto; }
+  .ans.revealed div.wrong { opacity: .35; }
+  .controls { position: fixed; right: 20px; bottom: 20px; display: flex; gap: 10px; }
+
+  /* Leaderboard */
+  #board { padding: 32px; align-items: center; }
+  #board h2 { font-size: 44px; margin: 0 0 24px; background: #fff; color: var(--card-ink); padding: 10px 40px; border-radius: 10px; }
+  .rows { width: min(900px, 92vw); display: flex; flex-direction: column; gap: 12px; }
+  .rows div { display: flex; justify-content: space-between; background: rgba(255,255,255,.12); padding: 16px 24px; border-radius: 10px; font-size: 26px; font-weight: 800; }
+  .rows div:first-child { background: #fff; color: var(--card-ink); }
+
+  /* Podium */
+  .podium { display: flex; align-items: flex-end; gap: 16px; margin: 20px 0 30px; }
+  .podium .p { width: 200px; text-align: center; font-weight: 900; }
+  .podium .p .n { font-size: 24px; margin-bottom: 8px; word-break: break-word; }
+  .podium .p .blk { background: #fff; color: var(--card-ink); border-radius: 8px 8px 0 0; display: flex; flex-direction: column; justify-content: flex-start; padding-top: 14px; font-size: 44px; }
+  .podium .p .blk small { font-size: 18px; color: #6b5a8e; }
+
+  /* Editor */
+  #editor { padding: 24px; align-items: center; }
+  .edwrap { width: min(920px, 100%); }
+  .edbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; position: sticky; top: 0; z-index: 2; background: var(--bg); padding: 10px 0; }
+  .edbar .msg { margin-left: auto; font-weight: 700; }
+  .q { background: #fff; color: var(--card-ink); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  .q .row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .q .num { font-weight: 900; font-size: 18px; width: 36px; }
+  .q textarea { flex: 1; resize: vertical; min-height: 44px; padding: 10px; border: 2px solid #ddd; border-radius: 8px; font-weight: 700; font-size: 16px; }
+  .q .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .q .opt { display: flex; align-items: center; border-radius: 8px; padding: 4px; gap: 6px; }
+  .q .opt .shape { color: #fff; font-size: 20px; }
+  .q .opt input[type=text] { flex: 1; border: 0; border-radius: 6px; padding: 9px; font-weight: 600; }
+  .q .opt label { color: #fff; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 4px; padding-right: 6px; }
+  .q .opt input[type=checkbox] { width: 20px; height: 20px; }
+  .q .meta { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 14px; flex-wrap: wrap; }
+  .q .meta input, .q .meta select { padding: 6px; border: 2px solid #ddd; border-radius: 6px; }
+  .q .meta .img { flex: 1; min-width: 200px; }
+  .q .meta .act { margin-left: auto; display: flex; gap: 6px; }
+  .q .meta .act button { background: #eee; border-radius: 6px; padding: 6px 10px; font-weight: 700; }
+  .err { color: #ffb3b3; } .okmsg { color: #a8f0a0; }
+  @media (max-width: 800px) { #lobby { grid-template-columns: 1fr; } .q .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="topbar hidden" id="topbar">
+  <span class="title">Live Quiz · Host</span>
+  <button class="tab on" data-tab="game">Game</button>
+  <button class="tab" data-tab="editor">Edit questions</button>
+  <button class="btn ghost" id="resetBtn" title="Reset scores, keep players">Restart game</button>
+</div>
+
+<section id="login" class="view center">
+  <form class="card" id="loginForm">
+    <h2 style="margin:0">Host login</h2>
+    <input type="password" id="pw" placeholder="Host password" autofocus>
+    <div id="loginErr" style="color:var(--bad);font-weight:700;min-height:1.2em"></div>
+    <button class="btn dark" type="submit">Open host screen</button>
+  </form>
+</section>
+
+<!-- LOBBY -->
+<section id="lobby" class="view hidden">
+  <div class="joinbox">
+    <div class="lead">Scan to join</div>
+    <img id="qr" alt="QR code to join the quiz">
+    <div class="url" id="joinUrl"></div>
+  </div>
+  <div>
+    <div class="lobbyhead">
+      <div><div class="count" id="pcount">0</div><div style="color:var(--muted);font-weight:700">players</div></div>
+      <button class="btn" id="startBtn" style="margin-left:auto;font-size:22px" disabled>Start ▶</button>
+    </div>
+    <div class="names" id="names"></div>
+    <p style="color:var(--muted);font-size:13px">Click a name to remove that player.</p>
+  </div>
+</section>
+
+<!-- QUESTION / REVEAL -->
+<section id="qscreen" class="view hidden">
+  <div class="qhead"><span id="qnum"></span><span id="qjoin"></span></div>
+  <div class="qtitle" id="qtitle"></div>
+  <div class="qmid">
+    <div class="timer" id="timer">20</div>
+    <div id="qcenter" style="display:flex;justify-content:center"></div>
+    <div class="tally"><b id="answered">0</b>answers</div>
+  </div>
+  <div class="ans" id="ans"></div>
+</section>
+
+<!-- LEADERBOARD / END -->
+<section id="board" class="view hidden">
+  <h2 id="boardTitle">Scoreboard</h2>
+  <div class="podium hidden" id="podium"></div>
+  <div class="rows" id="rows"></div>
+</section>
+
+<!-- EDITOR -->
+<section id="editor" class="view hidden">
+  <div class="edwrap">
+    <div class="edbar">
+      <button class="btn" id="saveBtn">Save questions</button>
+      <button class="btn ghost" id="addBtn">+ Add question</button>
+      <button class="btn ghost" id="exportBtn">Download JSON</button>
+      <label class="btn ghost">Upload JSON<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+      <span class="msg" id="edMsg"></span>
+    </div>
+    <div id="qlist"></div>
+  </div>
+</section>
+
+<div class="controls hidden" id="controls">
+  <button class="btn ghost" id="skipBtn">Skip timer</button>
+  <button class="btn" id="nextBtn">Next ▶</button>
+  <button class="btn" id="csvBtn">Download results (CSV)</button>
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const SHAPES = ['▲', '◆', '●', '■'];
+const $ = id => document.getElementById(id);
+const socket = io({ transports: ['websocket', 'polling'] });
+let authed = false, tab = 'game', st = null, questions = [], draft = [], joinUrl = '';
+let timerEnd = 0, timerInt = null;
+
+// ---------- Auth ----------
+function auth(pw, quiet) {
+  socket.emit('host:auth', { password: pw }, res => {
+    if (!res.ok) { if (!quiet) $('loginErr').textContent = 'Wrong password.'; sessionStorage.removeItem('quiz_host_pw'); return; }
+    sessionStorage.setItem('quiz_host_pw', pw);
+    authed = true; questions = res.questions; draft = clone(questions);
+    $('topbar').classList.remove('hidden');
+    renderEditor(); render();
+  });
+}
+$('loginForm').onsubmit = e => { e.preventDefault(); auth($('pw').value); };
+socket.on('connect', () => { const pw = sessionStorage.getItem('quiz_host_pw'); if (pw) auth(pw, true); });
+
+fetch('/api/join-url').then(r => r.json()).then(j => {
+  joinUrl = j.url; $('qr').src = j.qr; $('joinUrl').textContent = j.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  $('qjoin').textContent = 'Join at ' + $('joinUrl').textContent;
+});
+
+// ---------- Tabs ----------
+for (const t of document.querySelectorAll('.tab')) t.onclick = () => {
+  tab = t.dataset.tab;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  render();
+};
+
+// ---------- Game rendering ----------
+socket.on('host:state', s => { st = s; render(); });
+
+function showView(id) {
+  for (const v of document.querySelectorAll('.view')) v.classList.toggle('hidden', v.id !== id);
+}
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function render() {
+  if (!authed) return showView('login');
+  if (tab === 'editor') { $('controls').classList.add('hidden'); return showView('editor'); }
+  if (!st) return;
+  const c = $('controls'); c.classList.remove('hidden');
+  $('skipBtn').classList.toggle('hidden', st.phase !== 'question');
+  $('nextBtn').classList.toggle('hidden', !['reveal', 'leaderboard'].includes(st.phase));
+  $('csvBtn').classList.toggle('hidden', st.phase !== 'end');
+  $('nextBtn').textContent = st.phase === 'reveal' && st.qIndex === st.total - 1 ? 'Final results ▶' : 'Next ▶';
+
+  if (st.phase === 'lobby') {
+    showView('lobby');
+    $('pcount').textContent = st.playerCount;
+    $('startBtn').disabled = !st.playerCount;
+    const box = $('names'); box.innerHTML = '';
+    for (const p of st.players.slice().reverse()) {
+      const s = el('span', p.connected ? '' : 'off', p.name);
+      s.title = 'Remove ' + p.name;
+      s.onclick = () => { if (confirm(`Remove ${p.name}?`)) socket.emit('host:kick', p.pid); };
+      box.appendChild(s);
+    }
+    return;
+  }
+
+  if (st.phase === 'question' || st.phase === 'reveal') {
+    showView('qscreen');
+    const q = st.question, revealed = st.phase === 'reveal';
+    $('qnum').textContent = `Question ${st.qIndex + 1} of ${st.total}`;
+    $('qtitle').textContent = q.question;
+    $('answered').textContent = st.answered;
+    // center: image during question, bar chart on reveal
+    const center = $('qcenter'); center.innerHTML = '';
+    if (revealed) {
+      const max = Math.max(1, ...st.distribution);
+      const bars = el('div', 'bars');
+      st.distribution.forEach((n, i) => {
+        const b = el('div', 'bar' + (q.correct.includes(i) ? '' : ' wrong'));
+        b.appendChild(el('span', '', (q.correct.includes(i) ? '✓ ' : '') + n));
+        const bar = el('i', 'a' + i); bar.style.height = (n / max * 85) + '%';
+        b.appendChild(bar); bars.appendChild(b);
+      });
+      center.appendChild(bars);
+    } else if (q.image) {
+      const img = el('img', 'qimg'); img.src = q.image; img.alt = ''; center.appendChild(img);
+    }
+    const ans = $('ans'); ans.innerHTML = ''; ans.classList.toggle('revealed', revealed);
+    q.answers.forEach((a, i) => {
+      const d = el('div', 'a' + i + (q.correct.includes(i) ? '' : ' wrong'));
+      d.appendChild(el('span', 'shape', SHAPES[i]));
+      d.appendChild(el('span', '', a));
+      if (revealed && q.correct.includes(i)) d.appendChild(el('span', 'tick', '✓'));
+      ans.appendChild(d);
+    });
+    clearInterval(timerInt);
+    if (revealed) { $('timer').textContent = '0'; }
+    else {
+      timerEnd = Date.now() + st.remainingMs;
+      const tick = () => { $('timer').textContent = Math.max(0, Math.ceil((timerEnd - Date.now()) / 1000)); };
+      tick(); timerInt = setInterval(tick, 200);
+    }
+    return;
+  }
+
+  if (st.phase === 'leaderboard' || st.phase === 'end') {
+    showView('board');
+    const end = st.phase === 'end';
+    $('boardTitle').textContent = end ? 'Final results' : 'Scoreboard';
+    const pod = $('podium'); pod.innerHTML = ''; pod.classList.toggle('hidden', !end);
+    if (end) {
+      const order = [1, 0, 2], heights = [260, 200, 150], medals = ['🥇', '🥈', '🥉'];
+      for (const i of order) {
+        const p = st.leaderboard[i]; if (!p) continue;
+        const col = el('div', 'p pop');
+        col.appendChild(el('div', 'n', p.name));
+        const blk = el('div', 'blk'); blk.style.height = heights[i] + 'px';
+        blk.appendChild(el('span', '', medals[i]));
+        blk.appendChild(el('small', '', p.score.toLocaleString()));
+        col.appendChild(blk); pod.appendChild(col);
+      }
+    }
+    const rows = $('rows'); rows.innerHTML = '';
+    st.leaderboard.slice(end ? 3 : 0).forEach((p, i) => {
+      const r = el('div');
+      r.appendChild(el('span', '', `${i + 1 + (end ? 3 : 0)}. ${p.name}`));
+      r.appendChild(el('span', '', p.score.toLocaleString()));
+      rows.appendChild(r);
+    });
+  }
+}
+
+$('startBtn').onclick = () => socket.emit('host:start');
+$('nextBtn').onclick = () => socket.emit('host:next');
+$('skipBtn').onclick = () => socket.emit('host:skip');
+$('resetBtn').onclick = () => {
+  if (confirm('Restart the game? Scores go back to 0; joined players stay in the lobby.')) socket.emit('host:reset', true);
+};
+$('csvBtn').onclick = () => socket.emit('host:results', null, csv => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv' }));
+  a.download = `quiz-results-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+});
+document.addEventListener('keydown', e => {
+  if (tab !== 'game' || !st || e.target.matches('input,textarea')) return;
+  if (e.key === ' ' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    if (st.phase === 'lobby') $('startBtn').click();
+    else if (st.phase === 'question') $('skipBtn').click();
+    else if (st.phase !== 'end') $('nextBtn').click();
+  }
+});
+
+// ---------- Editor ----------
+const clone = x => JSON.parse(JSON.stringify(x));
+function blankQ() { return { question: '', answers: ['', '', '', ''], correct: [0], time: 20, image: '' }; }
+function msg(t, ok) { const m = $('edMsg'); m.textContent = t; m.className = 'msg ' + (ok ? 'okmsg' : 'err'); }
+
+function renderEditor() {
+  const list = $('qlist'); list.innerHTML = '';
+  draft.forEach((q, qi) => {
+    while (q.answers.length < 4) q.answers.push('');
+    const card = el('div', 'q');
+    const row = el('div', 'row');
+    row.appendChild(el('span', 'num', qi + 1));
+    const ta = el('textarea'); ta.value = q.question; ta.placeholder = 'Type your question'; ta.maxLength = 300;
+    ta.oninput = () => q.question = ta.value;
+    row.appendChild(ta); card.appendChild(row);
+
+    const grid = el('div', 'grid');
+    q.answers.forEach((a, ai) => {
+      const o = el('div', 'opt a' + ai);
+      o.appendChild(el('span', 'shape', SHAPES[ai]));
+      const inp = el('input'); inp.type = 'text'; inp.value = a; inp.maxLength = 120;
+      inp.placeholder = ai < 2 ? `Answer ${ai + 1}` : `Answer ${ai + 1} (optional)`;
+      inp.oninput = () => q.answers[ai] = inp.value;
+      const lab = el('label'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = q.correct.includes(ai);
+      cb.onchange = () => { q.correct = cb.checked ? [...new Set([...q.correct, ai])] : q.correct.filter(x => x !== ai); };
+      lab.appendChild(cb); lab.appendChild(document.createTextNode('correct'));
+      o.appendChild(inp); o.appendChild(lab); grid.appendChild(o);
+    });
+    card.appendChild(grid);
+
+    const meta = el('div', 'meta');
+    const tl = el('label', '', 'Time ');
+    const sel = el('select');
+    for (const s of [5, 10, 15, 20, 30, 45, 60, 90, 120]) { const op = el('option', '', s + ' s'); op.value = s; if (s === +q.time) op.selected = true; sel.appendChild(op); }
+    sel.onchange = () => q.time = +sel.value;
+    tl.appendChild(sel); meta.appendChild(tl);
+    const img = el('input', 'img'); img.placeholder = 'Image URL (optional, https://…)'; img.value = q.image || '';
+    img.oninput = () => q.image = img.value.trim();
+    meta.appendChild(img);
+    const act = el('div', 'act');
+    const mk = (t, title, fn) => { const b = el('button', '', t); b.title = title; b.type = 'button'; b.onclick = fn; act.appendChild(b); };
+    mk('↑', 'Move up', () => { if (qi) { [draft[qi - 1], draft[qi]] = [draft[qi], draft[qi - 1]]; renderEditor(); } });
+    mk('↓', 'Move down', () => { if (qi < draft.length - 1) { [draft[qi + 1], draft[qi]] = [draft[qi], draft[qi + 1]]; renderEditor(); } });
+    mk('Duplicate', 'Duplicate', () => { draft.splice(qi + 1, 0, clone(q)); renderEditor(); });
+    mk('Delete', 'Delete', () => { if (confirm('Delete this question?')) { draft.splice(qi, 1); renderEditor(); } });
+    meta.appendChild(act); card.appendChild(meta);
+    list.appendChild(card);
+  });
+}
+
+function cleanDraft() {
+  // Drop blank answer slots but keep "correct" pointing at the right answers.
+  return draft.map(q => {
+    const keep = q.answers.map((a, i) => ({ a: a.trim(), i })).filter(x => x.a);
+    return { question: q.question.trim(), answers: keep.map(x => x.a),
+      correct: keep.map((x, j) => q.correct.includes(x.i) ? j : -1).filter(j => j >= 0),
+      time: q.time, image: q.image || '' };
+  });
+}
+$('addBtn').onclick = () => { draft.push(blankQ()); renderEditor(); window.scrollTo(0, document.body.scrollHeight); };
+$('saveBtn').onclick = () => {
+  socket.emit('host:saveQuestions', cleanDraft(), res => {
+    if (!res.ok) return msg(res.error);
+    questions = res.questions; draft = clone(questions); renderEditor();
+    msg(`Saved ${questions.length} questions ✓`, true);
+  });
+};
+$('exportBtn').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(cleanDraft(), null, 2)], { type: 'application/json' }));
+  a.download = 'questions.json'; a.click();
+};
+$('importFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!Array.isArray(data)) throw 0;
+    draft = data.map(q => ({ question: String(q.question || ''), answers: (q.answers || []).map(String).slice(0, 4),
+      correct: [].concat(q.correct ?? 0).map(Number), time: +q.time || 20, image: q.image || '' }));
+    renderEditor(); msg(`Loaded ${draft.length} questions — press Save to use them`, true);
+  } catch { msg('That file is not a valid questions JSON.'); }
+  e.target.value = '';
+};
+window.addEventListener('beforeunload', e => {
+  if (authed && JSON.stringify(cleanDraft()) !== JSON.stringify(questions.map(q => ({ ...q, image: q.image || '' })))) e.preventDefault();
+});
+</script>
+</body>
+</html>

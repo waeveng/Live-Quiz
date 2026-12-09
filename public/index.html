@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#2a1458">
+<title>Join the quiz</title>
+<link rel="stylesheet" href="/style.css">
+<style>
+  body { min-height: 100dvh; display: flex; flex-direction: column; }
+  header { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: rgba(0,0,0,.25); font-weight: 700; font-size: 15px; }
+  main { flex: 1; display: flex; flex-direction: column; padding: 16px; }
+  .screen { flex: 1; }
+  #join .card { width: min(360px, 100%); display: flex; flex-direction: column; gap: 12px; }
+  #join h1 { margin: 0 0 4px; font-size: 26px; }
+  #join input { padding: 14px; border: 2px solid #ccc; border-radius: 8px; font-size: 18px; text-align: center; font-weight: 700; }
+  #join .err { color: var(--bad); font-weight: 700; min-height: 1.2em; font-size: 14px; }
+  .big { font-size: 28px; font-weight: 800; margin: 8px 0; }
+  .sub { color: var(--muted); font-size: 16px; }
+  #answers { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  #answers.two { grid-template-columns: 1fr; }
+  #answers button { border-radius: 12px; color: #fff; font-size: 17px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px; box-shadow: 0 5px 0 rgba(0,0,0,.25); word-break: break-word; }
+  #answers button .shape { font-size: 44px; }
+  #answers button:active { transform: translateY(3px); }
+  #qtext { font-weight: 700; font-size: 17px; text-align: center; margin: 0 0 12px; }
+  .timerbar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.2); margin-bottom: 12px; overflow: hidden; }
+  .timerbar i { display: block; height: 100%; background: #fff; transform-origin: left; }
+  #result.ok { background: var(--ok); } #result.bad { background: var(--bad); }
+  #result { margin: -16px; padding: 16px; }
+  .badge { background: rgba(0,0,0,.3); border-radius: 999px; padding: 10px 22px; font-weight: 800; font-size: 22px; margin-top: 14px; }
+  .icon { font-size: 80px; line-height: 1; }
+  footer { padding: 10px 16px; display: flex; justify-content: space-between; background: rgba(0,0,0,.25); font-weight: 700; }
+  footer .score { background: #fff; color: var(--card-ink); padding: 2px 12px; border-radius: 6px; }
+</style>
+</head>
+<body>
+<header><span id="hq">Live Quiz</span><span id="conn" class="hidden pulse">Reconnecting…</span></header>
+<main>
+  <section id="join" class="screen center">
+    <form class="card" id="joinForm" autocomplete="off">
+      <h1>Join the quiz</h1>
+      <input id="name" maxlength="20" placeholder="Your nickname" autocapitalize="words" enterkeyhint="go">
+      <div class="err" id="err"></div>
+      <button class="btn dark" type="submit" id="joinBtn">Join</button>
+    </form>
+  </section>
+
+  <section id="lobby" class="screen center hidden">
+    <div class="icon pop">✓</div>
+    <div class="big">You're in!</div>
+    <div class="sub">See your nickname on screen?<br>Waiting for the host to start…</div>
+  </section>
+
+  <section id="question" class="screen hidden" style="display:flex;flex-direction:column">
+    <div class="timerbar"><i id="tbar"></i></div>
+    <p id="qtext"></p>
+    <div id="answers"></div>
+  </section>
+
+  <section id="waiting" class="screen center hidden">
+    <div class="big pulse">Answer locked in</div>
+    <div class="sub">Waiting for everyone else…</div>
+  </section>
+
+  <section id="result" class="screen center hidden">
+    <div class="icon pop" id="rIcon"></div>
+    <div class="big" id="rTitle"></div>
+    <div class="sub" id="rSub" style="color:#fff"></div>
+    <div class="badge" id="rPoints"></div>
+  </section>
+
+  <section id="rank" class="screen center hidden">
+    <div class="sub" id="rankLabel">You're in</div>
+    <div class="big" style="font-size:64px" id="rankNum"></div>
+    <div class="sub" id="rankOf"></div>
+  </section>
+
+  <section id="kicked" class="screen center hidden">
+    <div class="big">You've left the game</div>
+    <button class="btn" onclick="location.reload()">Join again</button>
+  </section>
+</main>
+<footer id="foot" class="hidden"><span id="fname"></span><span class="score" id="fscore">0</span></footer>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+const SHAPES = ['▲', '◆', '●', '■'];
+const $ = id => document.getElementById(id);
+const socket = io({ transports: ['websocket', 'polling'] });
+let pid = sessionStorage.getItem('quiz_pid') || localStorage.getItem('quiz_pid');
+let me = null, state = null, timerRaf = null, lastQ = -1;
+
+function show(id) {
+  for (const s of document.querySelectorAll('.screen')) s.classList.toggle('hidden', s.id !== id);
+  $('foot').classList.toggle('hidden', !me || id === 'join' || id === 'kicked');
+}
+const ord = n => n + (['th','st','nd','rd'][(n % 100 - 20) % 10] || ['th','st','nd','rd'][n % 100] || 'th');
+
+$('joinForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim();
+  if (!name) { $('err').textContent = 'Please enter a nickname.'; return; }
+  $('joinBtn').disabled = true;
+  socket.emit('join', { name }, res => {
+    $('joinBtn').disabled = false;
+    if (!res.ok) { $('err').textContent = res.error; return; }
+    pid = res.pid; me = res.name;
+    localStorage.setItem('quiz_pid', pid);
+  });
+};
+
+socket.on('connect', () => {
+  $('conn').classList.add('hidden');
+  if (pid) socket.emit('join', { pid }, res => {
+    if (res.ok) me = res.name;
+    else { pid = null; localStorage.removeItem('quiz_pid'); show('join'); }
+  });
+});
+socket.on('disconnect', () => $('conn').classList.remove('hidden'));
+socket.on('kicked', () => { localStorage.removeItem('quiz_pid'); pid = null; me = null; show('kicked'); });
+
+socket.on('state', s => {
+  state = s; me = s.name;
+  $('fname').textContent = s.name;
+  $('fscore').textContent = s.score.toLocaleString();
+  $('hq').textContent = s.qIndex >= 0 ? `Question ${s.qIndex + 1} of ${s.total}` : 'Live Quiz';
+  cancelAnimationFrame(timerRaf);
+
+  if (s.phase === 'lobby') return show('lobby');
+
+  if (s.phase === 'question') {
+    if (s.answered) return show('waiting');
+    $('qtext').textContent = s.question;
+    if (lastQ !== s.qIndex || $('answers').childElementCount !== s.answerCount) {
+      lastQ = s.qIndex;
+      const box = $('answers'); box.innerHTML = '';
+      box.classList.toggle('two', s.answerCount === 2);
+      for (let i = 0; i < s.answerCount; i++) {
+        const b = document.createElement('button');
+        b.className = 'a' + i;
+        b.innerHTML = `<span class="shape">${SHAPES[i]}</span><span></span>`;
+        b.lastChild.textContent = s.answers[i];
+        b.onclick = () => submit(i);
+        box.appendChild(b);
+      }
+    }
+    show('question');
+    const end = performance.now() + s.remainingMs, total = s.remainingMs || 1;
+    const tick = () => {
+      const left = Math.max(0, end - performance.now());
+      $('tbar').style.transform = `scaleX(${left / total})`;
+      if (left > 0) timerRaf = requestAnimationFrame(tick);
+    };
+    tick();
+    return;
+  }
+
+  if (s.phase === 'reveal') {
+    $('result').className = 'screen center ' + (s.correct ? 'ok' : 'bad');
+    $('rIcon').textContent = s.correct ? '✓' : (s.answered ? '✗' : '⏱');
+    $('rTitle').textContent = s.correct ? 'Correct!' : (s.answered ? 'Incorrect' : "Time's up");
+    $('rSub').textContent = s.correct
+      ? (s.streak > 1 ? `Answer streak: ${s.streak} 🔥` : '')
+      : `Correct answer: ${s.correctAnswers.join(' / ')}`;
+    $('rPoints').textContent = s.correct ? `+${s.points}` : '+0';
+    return show('result');
+  }
+
+  if (s.phase === 'leaderboard' || s.phase === 'end') {
+    $('rankLabel').textContent = s.phase === 'end' ? 'Final result — you finished' : "You're in";
+    $('rankNum').textContent = ord(s.rank);
+    $('rankOf').textContent = `out of ${s.of} players · ${s.score.toLocaleString()} points`;
+    if (s.phase === 'end' && s.rank <= 3) $('rankNum').textContent = ['🥇','🥈','🥉'][s.rank - 1] + ' ' + ord(s.rank);
+    return show('rank');
+  }
+});
+
+function submit(i) {
+  if (!state || state.phase !== 'question') return;
+  show('waiting');
+  socket.emit('answer', { qIndex: state.qIndex, choice: i }, res => {
+    if (!res.ok && res.error !== 'Already answered') {
+      $('result').className = 'screen center bad';
+      $('rIcon').textContent = '⏱'; $('rTitle').textContent = res.error || 'Too late'; $('rSub').textContent = ''; $('rPoints').textContent = '';
+      show('result');
+    }
+  });
+}
+
+if (!pid) show('join');
+</script>
+</body>
+</html>
