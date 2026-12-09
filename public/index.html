@@ -39,7 +39,7 @@
   <section id="join" class="screen center">
     <form class="card" id="joinForm" autocomplete="off">
       <h1>Join the quiz</h1>
-      <input id="name" maxlength="20" placeholder="Your nickname" autocapitalize="words" enterkeyhint="go">
+      <input id="name" maxlength="40" placeholder="First and last name" autocapitalize="words" enterkeyhint="go">
       <div class="err" id="err"></div>
       <button class="btn dark" type="submit" id="joinBtn">Join</button>
     </form>
@@ -48,7 +48,7 @@
   <section id="lobby" class="screen center hidden">
     <div class="icon pop">✓</div>
     <div class="big">You're in!</div>
-    <div class="sub">See your nickname on screen?<br>Waiting for the host to start…</div>
+    <div class="sub">See your name on screen?<br>Waiting for the host to start…</div>
   </section>
 
   <section id="question" class="screen hidden" style="display:flex;flex-direction:column">
@@ -99,7 +99,7 @@ const ord = n => n + (['th','st','nd','rd'][(n % 100 - 20) % 10] || ['th','st','
 $('joinForm').onsubmit = e => {
   e.preventDefault();
   const name = $('name').value.trim();
-  if (!name) { $('err').textContent = 'Please enter a nickname.'; return; }
+  if (!name || name.split(/\s+/).length < 2) { $('err').textContent = 'Please enter your first and last name.'; return; }
   $('joinBtn').disabled = true;
   socket.emit('join', { name }, res => {
     $('joinBtn').disabled = false;
