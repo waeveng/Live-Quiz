@@ -179,17 +179,18 @@ io.on('connection', socket => {
   socket.on('join', (data, ack) => {
     if (typeof ack !== 'function') return;
     const pid = String(data?.pid || '').slice(0, 64);
-    const name = String(data?.name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
+    const name = String(data?.name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
     let p = pid && game.players.get(pid);
     if (p) { // rejoin after refresh or lost signal
       p.sid = socket.id; p.connected = true; socket.data.pid = pid;
       ack({ ok: true, pid, name: p.name }); pushPlayer(p); pushHost(); return;
     }
-    if (!name) return ack({ ok: false, error: 'Please enter a nickname.' });
+    if (!name) return ack({ ok: false, error: 'Please enter your first and last name.' });
+    if (name.split(' ').length < 2) return ack({ ok: false, error: 'Please enter both your first and last name.' });
     if (game.phase === 'end') return ack({ ok: false, error: 'This game has finished.' });
     if (game.players.size >= MAX_PLAYERS) return ack({ ok: false, error: 'The game is full.' });
     const taken = [...game.players.values()].some(x => x.name.toLowerCase() === name.toLowerCase());
-    if (taken) return ack({ ok: false, error: 'That nickname is taken. Try another.' });
+    if (taken) return ack({ ok: false, error: 'Someone with that name has already joined. Add a middle initial to tell you apart.' });
     const newPid = crypto.randomUUID();
     p = { pid: newPid, name, score: 0, streak: 0, connected: true, sid: socket.id, answers: {} };
     game.players.set(newPid, p);
@@ -281,7 +282,7 @@ io.on('connection', socket => {
   }));
 
   socket.on('host:results', hostOnly((_, ack) => {
-    const header = ['Rank', 'Nickname', 'Score', 'Correct'];
+    const header = ['Rank', 'Name', 'Score', 'Correct'];
     questions.forEach((q, i) => header.push(`Q${i + 1} answer`, `Q${i + 1} correct`, `Q${i + 1} seconds`));
     const rows = rankedPlayers().map((p, r) => {
       const row = [r + 1, p.name, p.score, Object.values(p.answers).filter(a => a && a.correct).length];
