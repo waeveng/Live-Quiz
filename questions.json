@@ -1,0 +1,258 @@
+[
+  {
+    "question": "What is the capital of Australia?",
+    "answers": [
+      "Sydney",
+      "Canberra",
+      "Melbourne",
+      "Perth"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "Which planet is known as the Red Planet?",
+    "answers": [
+      "Venus",
+      "Jupiter",
+      "Mars",
+      "Mercury"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "How many continents are there?",
+    "answers": [
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "What is the largest ocean on Earth?",
+    "answers": [
+      "Atlantic",
+      "Indian",
+      "Arctic",
+      "Pacific"
+    ],
+    "correct": [
+      3
+    ],
+    "time": 20
+  },
+  {
+    "question": "Who painted the Mona Lisa?",
+    "answers": [
+      "Leonardo da Vinci",
+      "Michelangelo",
+      "Raphael",
+      "Van Gogh"
+    ],
+    "correct": [
+      0
+    ],
+    "time": 20
+  },
+  {
+    "question": "What gas do plants absorb from the air?",
+    "answers": [
+      "Oxygen",
+      "Carbon dioxide",
+      "Nitrogen",
+      "Helium"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "The Great Wall is in which country?",
+    "answers": [
+      "Japan",
+      "India",
+      "China",
+      "Korea"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "How many sides does a hexagon have?",
+    "answers": [
+      "5",
+      "6",
+      "7",
+      "8"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "What is H2O better known as?",
+    "answers": [
+      "Salt",
+      "Water",
+      "Hydrogen",
+      "Sugar"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "Which is the fastest land animal?",
+    "answers": [
+      "Lion",
+      "Cheetah",
+      "Horse",
+      "Greyhound"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "True or false: the Sun is a star.",
+    "answers": [
+      "True",
+      "False"
+    ],
+    "correct": [
+      0
+    ],
+    "time": 20
+  },
+  {
+    "question": "What is 12 × 12?",
+    "answers": [
+      "124",
+      "144",
+      "132",
+      "154"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "Which instrument has 88 keys?",
+    "answers": [
+      "Guitar",
+      "Violin",
+      "Piano",
+      "Flute"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "What is the smallest prime number?",
+    "answers": [
+      "0",
+      "1",
+      "2",
+      "3"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "In which year did humans first land on the Moon?",
+    "answers": [
+      "1965",
+      "1969",
+      "1972",
+      "1959"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  },
+  {
+    "question": "Which language has the most native speakers?",
+    "answers": [
+      "English",
+      "Spanish",
+      "Hindi",
+      "Mandarin Chinese"
+    ],
+    "correct": [
+      3
+    ],
+    "time": 20
+  },
+  {
+    "question": "What is the hardest natural substance?",
+    "answers": [
+      "Gold",
+      "Iron",
+      "Diamond",
+      "Quartz"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "How many minutes are in a day?",
+    "answers": [
+      "1,440",
+      "1,240",
+      "2,400",
+      "1,000"
+    ],
+    "correct": [
+      0
+    ],
+    "time": 20
+  },
+  {
+    "question": "Which organ pumps blood through the body?",
+    "answers": [
+      "Lungs",
+      "Liver",
+      "Heart",
+      "Kidneys"
+    ],
+    "correct": [
+      2
+    ],
+    "time": 20
+  },
+  {
+    "question": "True or false: bats are blind.",
+    "answers": [
+      "True",
+      "False"
+    ],
+    "correct": [
+      1
+    ],
+    "time": 20
+  }
+]
